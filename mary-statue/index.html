@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Expectant Mary — speaking statue</title>
+<style>
+  :root {
+    --ink: #2f2a24;
+    --muted: #6d655b;
+    --card: rgba(255, 252, 246, 0.86);
+    --line: rgba(80, 64, 40, 0.16);
+    --accent: #5d7e98;
+    --accent-ink: #fff;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    font: 15px/1.45 Georgia, "Times New Roman", serif;
+    color: var(--ink);
+    background: radial-gradient(ellipse at 50% 30%, #f6efe2 0%, #ddd3c2 55%, #b9ad9a 100%);
+    overflow: hidden;
+  }
+  #stage { position: fixed; inset: 0; }
+  #stage canvas { cursor: grab; }
+  #stage canvas:active { cursor: grabbing; }
+
+  .panel {
+    position: fixed; right: 20px; top: 20px; bottom: 20px;
+    width: min(360px, calc(100vw - 40px));
+    display: flex; flex-direction: column; gap: 12px;
+    padding: 18px;
+    background: var(--card);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    box-shadow: 0 10px 40px rgba(60, 45, 25, 0.18);
+    overflow: auto;
+  }
+  .panel h1 { font-size: 20px; font-weight: normal; margin: 0; letter-spacing: 0.01em; }
+  .panel p.sub { margin: -6px 0 0; color: var(--muted); font-size: 13px; }
+  label { font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); display: block; margin-bottom: 4px; font-family: system-ui, sans-serif; }
+  textarea, select, input[type=text] {
+    width: 100%; font: inherit; color: inherit;
+    background: rgba(255, 255, 255, 0.75);
+    border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px;
+  }
+  textarea { min-height: 150px; resize: vertical; }
+  .row { display: flex; gap: 10px; align-items: center; }
+  .row > * { flex: 1; }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+  button {
+    font: 600 14px system-ui, sans-serif; cursor: pointer;
+    border-radius: 8px; padding: 10px 14px; border: 1px solid var(--line);
+    background: rgba(255, 255, 255, 0.8); color: var(--ink);
+  }
+  button.primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+  button:disabled { opacity: 0.5; cursor: default; }
+  .views { display: flex; gap: 6px; }
+  .views button { flex: 1; padding: 7px; font-weight: 500; }
+  .views button[aria-pressed=true] { background: #efe6d6; border-color: rgba(80, 64, 40, 0.35); }
+  .status { font: 13px system-ui, sans-serif; color: var(--muted); min-height: 1.4em; }
+  .caption {
+    position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%);
+    max-width: min(720px, calc(100vw - 440px));
+    padding: 10px 18px; border-radius: 10px;
+    background: rgba(40, 34, 28, 0.62); color: #fbf6ec;
+    font-size: 17px; text-align: center;
+    opacity: 0; transition: opacity 0.3s;
+    pointer-events: none;
+  }
+  .caption.show { opacity: 1; }
+  details summary { cursor: pointer; font: 13px system-ui, sans-serif; color: var(--muted); }
+  details code { font-size: 12px; }
+  body.no-ui .panel { display: none; }
+  body.no-ui .caption { max-width: calc(100vw - 40px); }
+  @media (max-width: 760px) {
+    .panel { top: auto; height: 46vh; right: 10px; left: 10px; bottom: 10px; width: auto; }
+    .caption { bottom: calc(46vh + 20px); max-width: calc(100vw - 30px); }
+  }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "./vendor/three.module.min.js",
+    "three/addons/": "./vendor/addons/"
+  }
+}
+</script>
+</head>
+<body>
+<div id="stage" aria-label="3D statue of the expectant Virgin Mary"></div>
+<div class="caption" id="caption" aria-live="polite"></div>
+
+<aside class="panel">
+  <h1>Our Lady, Expectant Mother</h1>
+  <p class="sub">Type a script and she will speak it.</p>
+
+  <div>
+    <label for="script">Script</label>
+    <textarea id="script">My soul proclaims the greatness of the Lord, and my spirit rejoices in God my Saviour. He has looked with favour on his lowly servant. From this day all generations will call me blessed.</textarea>
+  </div>
+
+  <div class="row">
+    <div>
+      <label for="voice">Voice</label>
+      <select id="voice"><option value="">Default voice</option></select>
+    </div>
+  </div>
+  <div class="row">
+    <div>
+      <label for="rate">Speed <span id="rateVal">0.9</span></label>
+      <input id="rate" type="range" min="0.6" max="1.4" step="0.05" value="0.9">
+    </div>
+    <div>
+      <label for="pitch">Pitch <span id="pitchVal">1.1</span></label>
+      <input id="pitch" type="range" min="0.6" max="1.6" step="0.05" value="1.1">
+    </div>
+  </div>
+
+  <div class="row">
+    <button class="primary" id="speak">Speak</button>
+    <button id="stop" disabled>Stop</button>
+  </div>
+
+  <div>
+    <label for="audioFile">Or play a recorded voice</label>
+    <input id="audioFile" type="file" accept="audio/*">
+  </div>
+
+  <div>
+    <label>View</label>
+    <div class="views" role="group" aria-label="Camera view">
+      <button data-view="face">Face</button>
+      <button data-view="bust" aria-pressed="true">Bust</button>
+      <button data-view="full">Full</button>
+    </div>
+  </div>
+
+  <div class="status" id="status"></div>
+
+  <details>
+    <summary>Embed on your website</summary>
+    <p style="font-size:13px">Use this page in an iframe with <code>?ui=0</code> and send it messages:</p>
+    <pre style="font-size:11.5px;white-space:pre-wrap;background:rgba(255,255,255,.6);padding:8px;border-radius:6px">frame.contentWindow.postMessage(
+  { type: 'mary:speak', text: 'Hello', lang: 'en-US' }, '*');
+// also: 'mary:audio' {src}, 'mary:stop',
+//       'mary:view' {view: 'face'|'bust'|'full'}</pre>
+  </details>
+</aside>
+
+<script type="module">
+import { MaryStatue } from './mary-statue.js';
+
+const params = new URLSearchParams(location.search);
+const $ = (id) => document.getElementById(id);
+if (params.get('ui') === '0') document.body.classList.add('no-ui');
+
+const mary = new MaryStatue($('stage'), { view: params.get('view') || 'bust' });
+window.mary = mary; // handy for the console and for scripts on the same page
+
+// keep her centred in the space beside (desktop) or above (phone) the control panel
+function fitToPanel() {
+  const panel = document.querySelector('.panel');
+  if (document.body.classList.contains('no-ui')) return mary.setFrameInsets(0, 0);
+  const r = panel.getBoundingClientRect();
+  if (innerWidth > 760) mary.setFrameInsets(innerWidth - r.left, 0);
+  else mary.setFrameInsets(0, innerHeight - r.top);
+}
+fitToPanel();
+addEventListener('resize', fitToPanel);
+
+const status = (msg) => { $('status').textContent = msg || ''; };
+const caption = $('caption');
+const showCaptions = params.get('captions') !== '0';
+
+// --- voices ---
+function fillVoices() {
+  const sel = $('voice');
+  const keep = sel.value;
+  const voices = mary.voice.getVoices();
+  sel.length = 1;
+  for (const v of voices) {
+    const o = document.createElement('option');
+    o.value = v.name;
+    o.textContent = `${v.name} (${v.lang})`;
+    sel.appendChild(o);
+  }
+  const wanted = params.get('voice');
+  if (keep) sel.value = keep;
+  else if (wanted) sel.value = wanted;
+  else {
+    // prefer a gentle female English voice when one exists
+    const pick = voices.find(v => /^en/i.test(v.lang) && /female|samantha|zira|aria|jenny|libby|serena|karen|moira|tessa|google uk english female/i.test(v.name));
+    if (pick) sel.value = pick.name;
+  }
+}
+fillVoices();
+mary.voice.addEventListener('voiceschanged', fillVoices);
+if (!mary.voice.hasTTS) status('This browser has no speech voice; the mouth will move silently.');
+
+// --- controls ---
+for (const id of ['rate', 'pitch']) {
+  $(id).addEventListener('input', () => { $(id + 'Val').textContent = $(id).value; });
+}
+function currentOptions(extra = {}) {
+  return {
+    voice: $('voice').value || undefined,
+    rate: parseFloat($('rate').value),
+    pitch: parseFloat($('pitch').value),
+    ...extra,
+  };
+}
+function say(text, extra) {
+  return mary.speak(text, currentOptions(extra));
+}
+$('speak').addEventListener('click', () => say($('script').value));
+$('stop').addEventListener('click', () => mary.stop());
+$('audioFile').addEventListener('change', (e) => {
+  const f = e.target.files[0];
+  if (f) mary.playAudio(f).catch(err => status(err.message));
+});
+document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('[data-view]').forEach(x => x.setAttribute('aria-pressed', x === b));
+  mary.setView(b.dataset.view);
+}));
+const initialView = params.get('view');
+if (initialView) document.querySelectorAll('[data-view]').forEach(x => x.setAttribute('aria-pressed', x.dataset.view === initialView));
+
+// --- speaking state ---
+mary.voice.addEventListener('start', () => {
+  $('speak').disabled = true; $('stop').disabled = false; status('Speaking…');
+  parent !== window && parent.postMessage({ type: 'mary:start' }, '*');
+});
+mary.voice.addEventListener('end', () => {
+  $('speak').disabled = false; $('stop').disabled = true; status('');
+  caption.classList.remove('show');
+  parent !== window && parent.postMessage({ type: 'mary:end' }, '*');
+});
+mary.voice.addEventListener('sentence', (e) => {
+  if (!showCaptions) return;
+  caption.textContent = e.detail.text;
+  caption.classList.add('show');
+});
+
+// --- embedding: control from a parent page ---
+window.addEventListener('message', (e) => {
+  const m = e.data;
+  if (!m || typeof m !== 'object' || typeof m.type !== 'string') return;
+  switch (m.type) {
+    case 'mary:speak': say(String(m.text || ''), { lang: m.lang, voice: m.voice || currentOptions().voice, rate: m.rate ?? currentOptions().rate, pitch: m.pitch ?? currentOptions().pitch }); break;
+    case 'mary:audio': mary.playAudio(m.src).catch(() => {}); break;
+    case 'mary:stop': mary.stop(); break;
+    case 'mary:view': mary.setView(m.view); break;
+  }
+});
+
+// ?script=...  pre-fills the script; &autoplay=1 speaks it on the first click/tap anywhere
+if (params.get('script')) $('script').value = params.get('script');
+if (params.get('autoplay') === '1') {
+  const go = () => { say($('script').value, { lang: params.get('lang') || undefined }); };
+  window.addEventListener('pointerdown', go, { once: true });
+}
+</script>
+</body>
+</html>
