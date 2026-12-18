@@ -1,0 +1,6 @@
+// Cloudflare Workers deploy: serves the statue page as the site root.
+{
+  "name": "muamoithu",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./mary-statue" }
+}

@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Expectant Mary — speaking statue</title>
+<script data-cfasync="false">
+  // Relative paths need a trailing slash: /mary-statue -> /mary-statue/
+  if (/\/mary-statue$/.test(location.pathname)) location.replace(location.pathname + '/' + location.search + location.hash);
+</script>
 <style>
   :root {
     --ink: #2f2a24;
@@ -80,7 +84,7 @@
     .caption { bottom: calc(46vh + 20px); max-width: calc(100vw - 30px); }
   }
 </style>
-<script type="importmap">
+<script type="importmap" data-cfasync="false">
 {
   "imports": {
     "three": "./vendor/three.module.min.js",
@@ -92,6 +96,21 @@
 <body>
 <div id="stage" aria-label="3D statue of the expectant Virgin Mary"></div>
 <div class="caption" id="caption" aria-live="polite"></div>
+<div id="loadError" hidden style="position:fixed;left:20px;top:20px;max-width:420px;padding:14px 16px;border-radius:10px;background:#fff6f0;border:1px solid #e3b9a5;font:14px/1.4 system-ui,sans-serif;color:#5a2d1c;z-index:5"></div>
+<script data-cfasync="false">
+  // If the statue has not started after a few seconds, say why instead of leaving a blank page.
+  window.addEventListener('error', (e) => { window.__maryError = e.message || String(e.error); });
+  setTimeout(() => {
+    if (window.mary) return;
+    const box = document.getElementById('loadError');
+    const gl = (() => { try { return !!document.createElement('canvas').getContext('webgl2'); } catch { return false; } })();
+    box.textContent = !gl
+      ? 'This browser or device has WebGL turned off, so the 3D statue cannot be shown.'
+      : 'The 3D statue did not load' + (window.__maryError ? ': ' + window.__maryError : '.') +
+        ' Check that vendor/three.module.min.js, mary-statue.js and mary-voice.js are deployed next to this page.';
+    box.hidden = false;
+  }, 6000);
+</script>
 
 <aside class="panel">
   <h1>Our Lady, Expectant Mother</h1>
@@ -150,7 +169,7 @@
   </details>
 </aside>
 
-<script type="module">
+<script type="module" data-cfasync="false">
 import { MaryStatue } from './mary-statue.js';
 
 const params = new URLSearchParams(location.search);
