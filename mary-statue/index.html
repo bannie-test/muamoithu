@@ -176,7 +176,15 @@ const params = new URLSearchParams(location.search);
 const $ = (id) => document.getElementById(id);
 if (params.get('ui') === '0') document.body.classList.add('no-ui');
 
-const mary = new MaryStatue($('stage'), { view: params.get('view') || 'bust' });
+// The painted 3D-scan statue by default; ?model=procedural uses the built-in code-built statue.
+const modelParam = params.get('model');
+const modelUrl = modelParam === 'procedural' ? null : (modelParam || 'models/mary-painted.glb');
+const mary = new MaryStatue($('stage'), { view: params.get('view') || 'bust', model: modelUrl });
+mary.ready.catch((err) => {
+  console.error(err);
+  // if the model file cannot be loaded, fall back to the built-in statue
+  if (modelUrl) { params.set('model', 'procedural'); location.replace('?' + params); }
+});
 window.mary = mary; // handy for the console and for scripts on the same page
 
 // keep her centred in the space beside (desktop) or above (phone) the control panel

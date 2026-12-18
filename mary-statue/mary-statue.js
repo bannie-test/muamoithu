@@ -11,6 +11,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { MaryVoice } from './mary-voice.js';
+import { loadStatueModel } from './mary-glb.js';
 
 // ---------------------------------------------------------------- palette ---
 const COLORS = {
@@ -778,10 +779,11 @@ export class MaryStatue {
    * @param {'bust'|'full'} [options.view='bust']  initial camera framing
    * @param {boolean} [options.controls=true]      allow orbit/zoom with mouse or touch
    * @param {boolean} [options.transparent=true]   transparent canvas (page background shows through)
+   * @param {string}  [options.model]              URL of a painted .glb statue; omit for the built-in procedural statue
    */
   constructor(container, options = {}) {
     this.container = container;
-    this.options = { view: 'bust', controls: true, transparent: true, ...options };
+    this.options = { view: 'bust', controls: true, transparent: true, model: null, ...options };
     this.voice = new MaryVoice();
     this._manualMouth = null;
     this._mouth = 0;
@@ -936,6 +938,21 @@ export class MaryStatue {
   }
 
   _buildModel() {
+    if (this.options.model) {
+      this.ready = loadStatueModel(this.options.model).then((m) => {
+        this.statue = m.group;
+        this.scene.add(m.group);
+        this.rig = m;
+        this.renderer.toneMappingExposure = 0.95;
+        return this;
+      });
+      return;
+    }
+    this._buildProcedural();
+    this.ready = Promise.resolve(this);
+  }
+
+  _buildProcedural() {
     const mats = {
       robe: paintMaterial(COLORS.robe, { vertexColors: true, side: THREE.DoubleSide }),
       robePlain: paintMaterial(0x93afc3),
@@ -1043,6 +1060,14 @@ export class MaryStatue {
       foot.rotation.y = s * 0.18;
       statue.add(foot);
     }
+
+    const rest = this.headRest;
+    this.rig = {
+      setMouth: (open) => this._applyMouth(open),
+      setBlink: (closed) => { for (const e of this.face.eyes) e.scale.y = 1 - closed * 0.92; },
+      setHead: (x, y, z) => this.headPivot.rotation.set(rest.x + x, rest.y + y, rest.z + z),
+      update: (t) => { this.dove.position.y = 1.185 + 0.0015 * Math.sin(t * 1.3); },
+    };
   }
 
   _applyMouth(open) {
@@ -1094,8 +1119,8 @@ export class MaryStatue {
     const level = clamp(this._manualMouth ?? this.voice.update(dt));
     const speed = level > this._mouth ? 32 : 20;
     this._mouth += (level - this._mouth) * (1 - Math.exp(-dt * speed));
-    if (Math.abs(this._mouth - (this._lastMouth ?? -1)) > 0.002) {
-      this._applyMouth(this._mouth);
+    if (this.rig && Math.abs(this._mouth - (this._lastMouth ?? -1)) > 0.002) {
+      this.rig.setMouth(this._mouth);
       this._lastMouth = this._mouth;
     }
 
@@ -1103,17 +1128,17 @@ export class MaryStatue {
     this._blinkTimer -= dt;
     if (this._blinkTimer <= 0) { this._blink = 1; this._blinkTimer = 2.5 + Math.random() * 4; }
     if (this._blink > 0) this._blink = Math.max(0, this._blink - dt * 7);
-    const lid = 1 - Math.sin(this._blink * Math.PI) * 0.92;
-    for (const e of this.face.eyes) e.scale.y = lid;
+    this.rig?.setBlink(Math.sin(this._blink * Math.PI));
 
     // living stillness: breathing sway, small nods while speaking
     const talking = this.voice.speaking ? 1 : 0;
     this._talk = mix(this._talk ?? 0, talking, dt * 3);
-    const hp = this.headPivot;
-    hp.rotation.x = this.headRest.x + 0.012 * Math.sin(t * 0.7) + this._talk * (0.018 * Math.sin(t * 2.3) + 0.01 * Math.sin(t * 5.1));
-    hp.rotation.y = this.headRest.y + 0.02 * Math.sin(t * 0.4) + this._talk * 0.015 * Math.sin(t * 1.7);
-    hp.rotation.z = this.headRest.z + 0.008 * Math.sin(t * 0.55);
-    this.dove.position.y = 1.185 + 0.0015 * Math.sin(t * 1.3);
+    this.rig?.setHead(
+      0.012 * Math.sin(t * 0.7) + this._talk * (0.018 * Math.sin(t * 2.3) + 0.01 * Math.sin(t * 5.1)),
+      0.02 * Math.sin(t * 0.4) + this._talk * 0.015 * Math.sin(t * 1.7),
+      0.008 * Math.sin(t * 0.55),
+    );
+    this.rig?.update?.(t);
 
     this.renderer.render(this.scene, this.camera);
   }

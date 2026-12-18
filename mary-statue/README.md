@@ -1,8 +1,9 @@
 # Expectant Mary: a speaking 3D statue (three.js)
 
 A 3D model of the expectant Virgin Mary statue (blue gown, cream mantle, pink sash, a dove
-in her right hand, her left hand on her belly). It is built entirely in code, so there is no
-model file to download. While she speaks, her mouth opens and closes: the jaw drops, the
+in her right hand, her left hand on her belly). By default the page shows the 3D-scan model
+`models/mary-painted.glb`, painted to match the reference photos. A lighter statue built
+entirely in code is also included (`?model=procedural`). While she speaks, her mouth opens and closes: the jaw drops, the
 lower lip moves and the mouth opening and teeth show. The movement follows the rhythm of
 speech; it does not try to match real mouth shapes. She also blinks, breathes and nods
 gently while talking.
@@ -25,7 +26,11 @@ Then open <http://localhost:8080>. three.js is included in `vendor/`, so the pag
 | `index.html` | Demo page: script box, voice picker, speed/pitch, recorded-voice upload, camera views, captions |
 | `mary-statue.js` | The model and the `MaryStatue` class (scene, lights, camera, mouth, blinking) |
 | `mary-voice.js` | `MaryVoice`: text-to-speech or audio playback, turned into a mouth-openness level |
-| `vendor/` | three.js r170 and the two add-ons it uses (MIT licence) |
+| `mary-glb.js` | Loads the painted GLB and rigs its face: painted eyes, brows and lips, jaw movement, blinking |
+| `models/mary.glb` | The original, uncoloured model (source for painting) |
+| `models/mary-painted.glb` | The model with colours painted per vertex (gown, mantle, skin, hair, sash, dove, base) |
+| `tools/paint_model.py` | Re-creates `mary-painted.glb` from `mary.glb` (Python 3 + numpy) |
+| `vendor/` | three.js r170 and the add-ons it uses (MIT licence) |
 
 ## Use it on your own page
 
@@ -36,7 +41,8 @@ Then open <http://localhost:8080>. three.js is included in `vendor/`, so the pag
 </script>
 <script type="module">
   import { MaryStatue } from './mary-statue.js';
-  const mary = new MaryStatue(document.getElementById('mary'), { view: 'bust' });
+  const mary = new MaryStatue(document.getElementById('mary'), { view: 'bust', model: 'models/mary-painted.glb' });
+  await mary.ready; // the model has loaded
 
   // after a click (browsers only allow speech or sound after the visitor interacts):
   button.onclick = () => mary.speak('Peace be with you, my child.', { lang: 'en-US', rate: 0.9, pitch: 1.1 });
@@ -72,9 +78,23 @@ silently for the right length of time, so the animation never stalls.
 </script>
 ```
 
-URL options: `ui=0` hides the panel, `view=face|bust|full`, `captions=0` hides subtitles,
+URL options: `model=procedural` shows the code-built statue instead of the GLB, `ui=0` hides the panel, `view=face|bust|full`, `captions=0` hides subtitles,
 `script=...` fills in the script, `voice=<name>`, `lang=vi-VN`, and `autoplay=1` speaks the
 script on the visitor's first click or tap.
+
+## The painted model
+
+The GLB came without colours. `tools/paint_model.py` splits each triangle into four, then labels
+each region from its position and from what is visible from the front and the sides: gown,
+mantle, skin, hair, sash, dove and stone base. It adds darker shading in the folds, like the
+antique finish of the resin statue. Eyes, brows, lips and blush are not in the file. `mary-glb.js`
+draws them on a canvas at runtime and projects them onto the face. When she speaks, the jaw is
+lowered in the shader and the gap between the lips is drawn as the open mouth.
+
+The region shapes and face positions are measured on this particular model (`FACE` in
+`mary-glb.js`, the region rules in `paint_model.py`). A different model would need them measured again.
+
+If the GLB cannot load, the page switches to the code-built statue automatically.
 
 ## Tips
 
